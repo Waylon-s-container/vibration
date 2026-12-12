@@ -62,7 +62,7 @@
     return (text) => context.measureText(text).width;
   }
 
-  function domains(series) {
+  function domains({ series, kind }) {
     const endpoints = new Set();
     let lowest = Infinity;
     let highest = 0;
@@ -77,14 +77,19 @@
     const frequencies = [...endpoints].sort((first, second) => first - second);
     const start = Math.log10(frequencies[0]);
     const end = Math.log10(frequencies.at(-1));
-    const padding = Math.max(1e-9, (end - start) * 0.075);
+    const fullFrequencyDecades = kind === 'psdProfile' && end - start >= 1;
+    const padding = Math.max(fullFrequencyDecades ? 0.5 : 1e-9, (end - start) * 0.075);
     const linear = lowest === 0;
-    const levelPad = linear ? 0 : Math.max(0.2, (Math.log10(highest) - Math.log10(lowest)) * 0.15);
+    const low = linear ? 0 : Math.log10(lowest);
+    const high = linear ? 1 : Math.log10(highest);
+    const levelPad = linear ? 0 : Math.max(0.2, (high - low) * 0.15);
+    const fullLevelDecades = kind === 'psdProfile' && high - low + 2 * levelPad >= 1;
     return {
       frequencies, linear, highest: highest || 1,
-      min: start - padding, max: end + padding,
-      low: linear ? 0 : Math.log10(lowest) - levelPad,
-      high: linear ? 1 : Math.log10(highest) + levelPad,
+      min: fullFrequencyDecades ? Math.floor(start - padding) : start - padding,
+      max: fullFrequencyDecades ? Math.ceil(end + padding) : end + padding,
+      low: fullLevelDecades ? Math.floor(low) : low - levelPad,
+      high: fullLevelDecades ? Math.ceil(high) : high + levelPad,
     };
   }
 
@@ -105,7 +110,7 @@
     return `${logLabel(min, precision)}–${logLabel(max, precision)} Hz`;
   }
 
-  function logTicks(min, max, length) {
+  function logTicks(min, max, length, preferDecades) {
     const span = max - min;
     const ticks = [];
     if (!(span > 0 && length > 0)) return ticks;
@@ -126,13 +131,15 @@
       return ticks;
     }
     const stride = Math.max(1, Math.ceil(30 * span / length));
+    // Use intermediate ticks again when zooming leaves fewer than three decade marks.
+    const majorOnly = preferDecades && Math.floor(max) - Math.ceil(min) >= 2;
+    const multiples = stride > 1 || majorOnly ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
     for (let exponent = Math.floor(min / stride) * stride; exponent <= max; exponent += stride) {
-      const multiples = stride > 1 ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
       for (const multiple of multiples) {
         const position = (exponent + Math.log10(multiple) - min) / span;
         if (position < 0 || position > 1) continue;
         const priority = multiple === 1 ? 0 : [2, 5].includes(multiple) ? 1 : 2;
-        const text = exponent < -3 || exponent > 3 ? `${multiple}e${exponent}` : number(multiple * 10 ** exponent);
+        const text = exponent < -3 || exponent > 4 ? `${multiple}e${exponent}` : number(multiple * 10 ** exponent);
         ticks.push({ position, text, priority });
       }
     }
@@ -156,14 +163,15 @@
 
   function drawAxes(svg, width, height, spec, domain, view, exporting) {
     const size = exporting ? 15 : width < 350 ? 11 : 12;
+    const preferDecades = spec.kind === 'psdProfile';
     const textWidth = measure(size);
     const top = domain.linear ? size * 2.3 : size * 1.2;
     const bottom = height - size * 3.5;
     const yTicks = domain.linear ? [0, 0.25, 0.5, 0.75, 1].map((part) => ({
       position: part * 0.9, text: number(part * domain.highest, 4),
-    })) : logTicks(domain.low, domain.high, bottom - top);
+    })) : logTicks(domain.low, domain.high, bottom - top, preferDecades);
     const left = Math.ceil(Math.max(size, ...yTicks.map(({ text }) => textWidth(text)))) + size * 2.5;
-    const xTicks = logTicks(view.min, view.max, Math.max(50, width - left));
+    const xTicks = logTicks(view.min, view.max, Math.max(50, width - left), preferDecades);
     const right = width - Math.max(size, ...xTicks.map(({ text }) => textWidth(text) / 2 + 3));
     const axes = element(svg, 'g', { 'font-size': size, 'font-family': mono, fill: muted });
     grid(xTicks, right - left, textWidth, (offset, text, color) => {
@@ -261,16 +269,14 @@
     return Math.min(start, end) <= bottom && Math.max(start, end) >= top;
   }
 
-  function drawLabels(layer, points, axes, obstacles) {
+  function drawLabels(layer, points, axes, obstacles, isPsd) {
     const { size, textWidth, top, bottom, left, right } = axes;
     const used = points.map(({ x, y }) => ({ x, y, half: 4, height: 4 }));
     const height = size / 2 + 3;
     const labels = element(layer, 'g', { 'font-family': mono, 'font-size': size, 'text-anchor': 'middle' });
-    points.sort((first, second) => Number(second.active) - Number(first.active));
-    for (const point of points) {
-      const text = `${number(point.frequency, 5)} Hz · ${number(point.level, 5)}`;
+    function place(point, text) {
       const half = textWidth(text) / 2 + 4;
-      if (2 * half > right - left) continue;
+      if (2 * half > right - left) return false;
       const offsets = [[0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
       for (const [side, sign] of offsets) {
         const x = clamp(point.x + side * half, left + half, right - half);
@@ -280,8 +286,16 @@
         if (obstacles.some((segment) => overlapsLine(segment, x - half, x + half, y - height, y + height))) continue;
         used.push({ x, y, half, height });
         label(labels, text, x, y, { fill: point.color, 'paint-order': 'stroke', stroke: background, 'stroke-width': 4 });
-        break;
+        return true;
       }
+      return false;
+    }
+
+    points.sort((first, second) => Number(second.active) - Number(first.active));
+    for (const point of points) {
+      const frequency = `${number(point.frequency, 5)} Hz`;
+      const text = `${frequency} · ${number(point.level, isPsd ? 8 : 5)}`;
+      if (!place(point, text) && isPsd) place(point, frequency);
     }
   }
 
@@ -307,14 +321,14 @@
     const highlightAll = !visible.some((profile) => profile.active);
     const ordered = visible.sort((first, second) => Number(first.active) - Number(second.active));
     for (const profile of ordered) drawTrace(layer, profile, axes, domain.linear, highlightAll, points, obstacles);
-    if (spec.showLabels) drawLabels(layer, points, axes, obstacles);
+    if (spec.showLabels) drawLabels(layer, points, axes, obstacles, spec.kind === 'psdProfile');
     return axes;
   }
 
   function exportedSvg(spec, domain, view) {
     const width = 1080;
     const inset = 30;
-    const plotHeight = 510;
+    const plotHeight = spec.kind === 'psdProfile' ? width / 2 : 510;
     const svg = element(null, 'svg', { width, 'font-family': font, fill: foreground });
     const backdrop = element(svg, 'rect', { width, fill: background });
     const partial = view.min > domain.min || view.max < domain.max;
@@ -435,8 +449,10 @@
 
     function update(next) {
       spec = next;
-      const nextDomain = spec.series.length ? domains(spec.series) : undefined;
-      if (domain?.min !== nextDomain?.min || domain?.max !== nextDomain?.max) view = nextDomain;
+      const nextDomain = spec.series.length ? domains(spec) : undefined;
+      if (domain?.frequencies[0] !== nextDomain?.frequencies[0] || domain?.frequencies.at(-1) !== nextDomain?.frequencies.at(-1)) {
+        view = nextDomain;
+      }
       domain = nextDomain;
       resize();
     }
@@ -577,6 +593,6 @@
     return { update, resize, zoom, reset, download: (format) => download(spec, domain, view, format) };
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { levelsAt, intersectsView, viewRange };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { domains, levelsAt, intersectsView, viewRange };
   else globalThis.VibrationPlot = { create };
 })();

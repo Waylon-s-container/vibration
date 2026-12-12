@@ -352,6 +352,9 @@ a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visib
 .chart-tools button, .chart-tools .menu summary { min-width: 31px; padding-inline: 6px; }
 .chart-tools button[aria-pressed="true"] { border-color: #518d83; color: var(--mint); background: #1d4748; }
 #plot { width: 100%; height: clamp(230px, 20vw, 280px); position: relative; margin-top: 9px; }
+[data-mode="random"] .chart { container-type: inline-size; }
+/* Keep the PSD plotting area near 2:1 after allowing for the axis titles and tick labels. */
+[data-mode="random"] .chart:not(:fullscreen, .expanded) #plot { height: clamp(168px, 50cqi + 18px, 380px); }
 #plot-help { font-size: 12px; line-height: 1.6; color: var(--soft-light); margin-block: 5px; }
 #profile-curve-legend { list-style: none; padding: 0; display: grid; gap: 4px; margin: 11px 0 0; }
 #profile-curve-legend button {
@@ -501,6 +504,11 @@ body:has(.chart.expanded) { overflow: hidden; }
   .profile-table th { font-size: 12px; }
   .profile-table th:last-child { width: 83px; }
   .profile-actions button { padding-inline: 4px; }
+}
+
+@container (max-width: 380px) {
+  [data-mode="random"] .profile-breakdown { font-size: 12px; }
+  [data-mode="random"] .profile-breakdown :is(th, td) { padding-inline: clamp(2px, 5cqi - 14px, 5px); }
 }
 
 @container (max-width: 360px) {

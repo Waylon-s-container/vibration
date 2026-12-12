@@ -106,13 +106,13 @@
       }));
     }
 
-    function nextDraft(band, count) {
+    function nextDraft(band, bands) {
       if (!band) return draftFrom({ unit: initialUnit });
       const { unit, endFrequency } = band;
-      return draftFrom({
-        unit: (count === 1 && units[unit].nextAfterFirst) || unit,
-        startFrequency: endFrequency,
-      });
+      let nextUnit = unit;
+      if (bands.length === 1) nextUnit = units[unit].nextAfterFirst ?? unit;
+      else if (input.nextUnit && band === bands.at(-1)) nextUnit = input.nextUnit(band, bands.at(-2));
+      return draftFrom({ unit: nextUnit, startFrequency: endFrequency });
     }
 
     function byFrequency(first, second) {
@@ -148,7 +148,7 @@
       if (saved.some((band, index) => index > 0 && band.startFrequency < saved[index - 1].endFrequency)) {
         throw new RangeError('频段顺序错误或存在重叠。');
       }
-      const next = nextDraft(saved.at(-1), saved.length);
+      const next = nextDraft(saved.at(-1), saved);
       const data = { bands: saved, editingIndex: edited ? saved.indexOf(edited) : null, draft: draftFrom(draft ?? edited ?? next) };
       if (editingIndex !== null) data.addDraft = addDraft ? draftFrom(addDraft) : next;
       if (suggestedStartFrequency != null) {
@@ -355,7 +355,7 @@
         finishEditing();
         refreshSuggestion(previous, band);
       } else {
-        activeCurve.draft = nextDraft(band, bands.length);
+        activeCurve.draft = nextDraft(band, bands);
         activeCurve.suggestedStartFrequency = activeCurve.draft.startFrequency;
       }
       renderActiveCurve();

@@ -12,6 +12,9 @@
     random: {
       input: {
         curveLabel: 'PSD 曲线', heading: 'PSD 值 / 斜率', initialUnit: 'db',
+        nextUnit(band, previous) {
+          return previous.unit === 'db' && previous.endFrequency === band.startFrequency ? 'db' : band.unit;
+        },
         units: {
           db: { name: 'dB/oct', label: '斜率', range: 'signed', nextAfterFirst: 'g2' },
           g2: { name: 'g²/Hz', label: 'PSD 值' },
@@ -57,6 +60,7 @@
   const config = modes[mode];
   const isPsd = mode === 'random';
   const isSine = mode === 'sine';
+  const resultPrecision = isPsd ? 9 : 6;
   const displayUnits = isPsd ? ['g²/Hz', '(m/s²)²/Hz'] : isSine ? ['g', 'mm'] : ['g'];
   const copyText = isPsd ? '复制结果' : '复制峰值';
   const colorFor = (id) => curveColors[(id - 1) % curveColors.length];
@@ -150,11 +154,11 @@
   let series = [];
   let editingField;
 
-  function formatNumber(value, signed = false) {
+  function formatNumber(value, precision = 6, signed = false) {
     const absolute = Math.abs(value);
-    let text = String(Number(value.toPrecision(6)));
+    let text = String(Number(value.toPrecision(precision)));
     if (absolute && (absolute < 0.0001 || absolute >= 1e7)) {
-      const [coefficient, exponent] = value.toExponential(5).split('e');
+      const [coefficient, exponent] = value.toExponential(precision - 1).split('e');
       text = `${Number(coefficient)}e${exponent}`;
     }
     return signed && value > 0 ? `+${text}` : text;
@@ -172,6 +176,9 @@
       message = `${label}必须是可表示的有限数值。`;
     } else if (range === 'positive' && number <= 0) {
       message = `${label}必须大于 0。`;
+      if (number < 0 && input.matches('[data-mode="random"] #profile-value')) {
+        message += '输入负斜率时，请将单位切换为 dB/oct。';
+      }
     } else if (range === 'nonnegative' && number < 0) {
       message = `${label}必须大于或等于 0。`;
     }
@@ -196,7 +203,7 @@
           // Compute the fraction before display-unit conversion or rounding.
           percent: (Math.sqrt(segment.area) / rmsG) ** 2 * 100,
         }));
-        const equivalent = si ? `${formatNumber(rmsG)} g RMS` : `${formatNumber(rmsSi)} m/s² RMS`;
+        const equivalent = si ? `${formatNumber(rmsG, resultPrecision)} g RMS` : `${formatNumber(rmsSi, resultPrecision)} m/s² RMS`;
         return { result: {
           value: si ? rmsSi : rmsG, unit: si ? 'm/s² RMS' : 'g RMS',
           equivalent: `= ${equivalent}`, context, segments: levels,
@@ -233,8 +240,9 @@
     }
     const unit = levelUnit;
     const level = isPsd ? ' PSD' : '';
-    const columns = [['频段', 'Hz'], [`起点${level}`, unit], [`终点${level}`, unit]];
-    if (isPsd) columns.push(['均方值', unit === displayUnits[0] ? 'g²' : '(m/s²)²'], ['占比', '%']);
+    const endpointPrecision = isPsd ? 8 : 6;
+    const columns = [['频段', 'Hz'], [`起点${level}`, unit, endpointPrecision], [`终点${level}`, unit, endpointPrecision]];
+    if (isPsd) columns.push(['均方值', unit === displayUnits[0] ? 'g²' : '(m/s²)²', resultPrecision], ['占比', '%']);
     if (mode === 'shock') columns.push(['斜率', 'dB/oct'], ['斜率', 'B/oct']);
     table.tHead.rows[0].innerHTML = columns.map(([title, symbol]) =>
       `<th scope="col">${title}<span>${symbol}</span></th>`).join('');
@@ -244,8 +252,8 @@
       if (isPsd) values.push(area, percent);
       if (mode === 'shock') values.push(slopeDb, slopeDb / 10);
       const cells = values.map((value, i) => {
-        const [title, symbol] = columns[i + 1];
-        return `<td title="${value} ${symbol}" data-label="${title} (${symbol})">${formatNumber(value, mode === 'shock' && i >= 2)}</td>`;
+        const [title, symbol, precision] = columns[i + 1];
+        return `<td title="${value} ${symbol}" data-label="${title} (${symbol})">${formatNumber(value, precision, mode === 'shock' && i >= 2)}</td>`;
       });
       return `<tr><th scope="row">${startFrequency}–${endFrequency}</th>${cells.join('')}</tr>`;
     }).join('');
@@ -304,7 +312,7 @@
     byId('form-note').textContent = pending?.note ?? config.note;
     byId('result-title').textContent = levelUnit === 'mm' ? '最大位移峰值' : config.resultTitle;
     byId('profile-result-name').textContent = curveEditor.displayName(editor.active);
-    value.textContent = result ? formatNumber(result.value) : '—';
+    value.textContent = result ? formatNumber(result.value, resultPrecision) : '—';
     value.title = result ? `${result.value} ${result.unit}` : '';
     byId('result-unit').textContent = result?.unit ?? '';
     byId('result-context').textContent = result?.context ?? pending?.message ?? (error ? '等待有效输入' : '等待录入频段');
@@ -336,7 +344,7 @@
       const { id } = curve;
       const { value, unit, context, segments } = evaluated.result ?? {};
       let resultText = '待录入';
-      if (evaluated.result) resultText = `${formatNumber(value)} ${unit}`;
+      if (evaluated.result) resultText = `${formatNumber(value, resultPrecision)} ${unit}`;
       else if (evaluated.pending) resultText = '待参考值';
       else if (evaluated.error) resultText = '待修正';
       return {

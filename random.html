@@ -173,16 +173,17 @@
 
         <section class="formula-section">
           <h3>5　计算示例</h3>
-          <p>取 20–50 Hz 的 +6 dB/oct 斜率段和 50–800 Hz 的恒定 PSD 段。由后一段确定参考值 <var>P</var>(50) = 0.100000 g²/Hz。按式（3）与式（4）计算，斜率段的指数约为 1.99316，低频端 PSD 约为 0.0161006 g²/Hz。</p>
+          <p>取 50–800 Hz 的恒定 PSD 段为参考，<var>P</var>(50) = <var>P</var>(800) = 0.25 g²/Hz。两侧斜率分别为 +6 和 −6 dB/oct。按式（3）和式（4），从 50 Hz 反推得 <var>P</var>(10) ≈ 0.010110745 g²/Hz，从 800 Hz 顺推得 <var>P</var>(2000) ≈ 0.040251600 g²/Hz。</p>
           <table class="formula-table formula-example">
             <caption>表 2　随机振动频段的积分结果</caption>
             <thead><tr><th scope="col">频段 (Hz)</th><th scope="col">输入条件</th><th scope="col">均方值 (g²)</th></tr></thead>
             <tbody>
-              <tr><th scope="row">20–50</th><td>+6 dB/oct</td><td>1.562894</td></tr>
-              <tr><th scope="row">50–800</th><td>0.100000 g²/Hz</td><td>75.000000</td></tr>
+              <tr><th scope="row">10–50</th><td>+6 dB/oct</td><td>4.142413</td></tr>
+              <tr><th scope="row">50–800</th><td>0.25 g²/Hz</td><td>187.500000</td></tr>
+              <tr><th scope="row">800–2000</th><td>−6 dB/oct</td><td>120.320167</td></tr>
             </tbody>
           </table>
-          <p>两段均方值合计约 76.562894 g²。由式（7）开平方，得到 <strong>8.75002 g RMS</strong>，按式（8）换算为 85.8084 m/s² RMS。由式（9）可得，两段分别贡献 2.0413% 和 97.9587%。</p>
+          <p>各段均方值按未舍入数值求和，合计约 311.962581 g²。由式（7）开平方，得到 <strong>17.6624625 g RMS</strong>，按式（8）换算为 173.209588 m/s² RMS。由式（9）可得，三段分别贡献 1.3279%、60.1034% 和 38.5688%。</p>
         </section>
       </article>
     </details>
