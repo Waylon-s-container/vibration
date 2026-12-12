@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef4f1">
+  <title>随机振动 · 振动量级换算</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="calculations.js" defer></script>
+  <script src="plot.js" defer></script>
+  <script src="chart-panel.js" defer></script>
+  <script src="curve-editor.js" defer></script>
+  <script src="profile-editor.js" defer></script>
+  <script src="workspace.js" defer></script>
+  <script src="vendor/fflate.js" defer></script>
+  <script src="vendor/sax.js" defer></script>
+  <script src="data-files.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-content">
+      <a class="site-name" href="index.html" aria-label="力学试验工具，返回主页">
+        <span class="site-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span>力学试验工具</span>
+      </a>
+      <nav class="tool-nav" aria-label="切换工具">
+        <a class="home-return" href="index.html">主页</a>
+        <a href="random.html" aria-current="page">随机振动</a>
+        <a href="sine.html">正弦振动</a>
+        <a href="shock.html">冲击</a>
+      </nav>
+      <div class="standard-gravity"><span>标准重力</span> <span>1 g = 9.80665 m/s²</span></div>
+    </div>
+  </header>
+
+  <main class="page-width main-content tool-page">
+    <div class="tool-intro">
+      <div class="intro">
+        <h1 id="tool-title">随机振动</h1>
+        <p>按频段绘制加速度功率谱，计算均方根加速度。</p>
+      </div>
+      <div class="data-tools" id="data-tools" role="group" aria-label="管理曲线数据"></div>
+    </div>
+    <section id="converter" data-mode="random" aria-labelledby="tool-title"></section>
+    <noscript><p class="noscript">请启用浏览器的 JavaScript 后使用换算工具。</p></noscript>
+
+    <details class="formula" id="formula">
+      <summary><h2>计算依据</h2></summary>
+      <article class="formula-content" id="formula-content" aria-label="随机振动计算依据">
+        <section class="formula-section">
+          <h3>1　功率谱密度与单位</h3>
+          <p>将输入解释为正频率上的单边加速度功率谱密度（PSD）。PSD 对频率积分得到该频带内的加速度均方值。</p>
+          <table class="formula-table">
+            <caption>表 1　主要符号与单位</caption>
+            <thead><tr><th scope="col">符号</th><th scope="col">含义</th><th scope="col">单位</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><var>f</var>，<var>f</var><sub>r</sub></th><td>频率、参考频率</td><td>Hz</td></tr>
+              <tr><th scope="row"><var>P</var>(<var>f</var>)，<var>P</var><sub>r</sub></th><td>频率 <var>f</var> 处的 PSD、参考 PSD</td><td>g²/Hz</td></tr>
+              <tr><th scope="row"><var>s</var></th><td>PSD 频段斜率</td><td>dB/oct</td></tr>
+              <tr><th scope="row"><var>α</var></th><td>频段幂律指数</td><td>1</td></tr>
+              <tr><th scope="row"><var>I</var><sub><var>i</var></sub></th><td>第 <var>i</var> 段的加速度均方值</td><td>g²</td></tr>
+            </tbody>
+          </table>
+          <p>设 <var>P</var><sub>g</sub> 和 <var>P</var><sub>SI</sub> 分别为按 g²/Hz 和 (m/s²)²/Hz 表示的 PSD 数值。由于 PSD 按加速度的平方计量，换算因子为标准重力加速度 <var>g</var><sub>0</sub> 的平方，其中 <var>g</var><sub>0</sub> 取 9.80665 m/s²。</p>
+          <div class="equation" id="eq-1">
+            <math display="block">
+              <msub><mi>P</mi><mtext>SI</mtext></msub><mo>=</mo>
+              <msubsup><mi>g</mi><mn>0</mn><mn>2</mn></msubsup><msub><mi>P</mi><mtext>g</mtext></msub>
+            </math>
+            <span class="equation-number">(1)</span>
+          </div>
+          <p>工具将 SI 输入按式（1）除以 <var>g</var><sub>0</sub><sup>2</sup>，统一以 g²/Hz 积分。切换到 SI 后，谱值和分段均方值均乘以 <var>g</var><sub>0</sub><sup>2</sup>，各段贡献占比保持不变。</p>
+        </section>
+
+        <section class="formula-section">
+          <h3>2　频段斜率与幂律模型</h3>
+          <p>记参考频率 <var>f</var><sub>r</sub> 处的谱值为 <var>P</var><sub>r</sub>。从 <var>f</var><sub>r</sub> 到 <var>f</var> 的倍频程数等于频率比以 2 为底的对数。PSD 是功率谱密度，其分贝差按功率比的常用对数乘以 10 定义。</p>
+          <div class="equation" id="eq-2">
+            <math display="block">
+              <mn>10</mn><mspace width="0.15em"></mspace><msub><mi>log</mi><mn>10</mn></msub><mo>&#x2061;</mo>
+              <mrow><mo>(</mo><mfrac><mrow><mi>P</mi><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow></mrow>
+                <msub><mi>P</mi><mtext>r</mtext></msub></mfrac><mo>)</mo></mrow>
+              <mo>=</mo><mi>s</mi><mspace width="0.15em"></mspace><msub><mi>log</mi><mn>2</mn></msub><mo>&#x2061;</mo>
+              <mrow><mo>(</mo><mfrac><mi>f</mi><msub><mi>f</mi><mtext>r</mtext></msub></mfrac><mo>)</mo></mrow>
+            </math>
+            <span class="equation-number">(2)</span>
+          </div>
+          <p>将右侧的以 2 为底的对数换为常用对数，再对式（2）两侧取反对数，得到频段内的幂律关系与指数。</p>
+          <div class="equation" id="eq-3">
+            <math display="block">
+              <mi>P</mi><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow><mo>=</mo><msub><mi>P</mi><mtext>r</mtext></msub>
+              <msup><mrow><mo>(</mo><mfrac><mi>f</mi><msub><mi>f</mi><mtext>r</mtext></msub></mfrac><mo>)</mo></mrow><mi>α</mi></msup>
+            </math>
+            <span class="equation-number">(3)</span>
+          </div>
+          <div class="equation" id="eq-4">
+            <math display="block">
+              <mi>α</mi><mo>=</mo>
+              <mfrac><mi>s</mi><mrow><mn>10</mn><mspace width="0.15em"></mspace><msub><mi>log</mi><mn>10</mn></msub><mo>&#x2061;</mo><mn>2</mn></mrow></mfrac>
+            </math>
+            <span class="equation-number">(4)</span>
+          </div>
+          <p>输入 PSD 值时，整段取给定的正值。输入 dB/oct 时，即使斜率为零，也需要参考 PSD。工具沿同一曲线中频率恰好相接的端点逐段取得参考 PSD，优先从低频侧推算，仅有高频侧参考时则反向推算。频率间隔会中断传递。首段只有斜率时先暂存，待相接频段提供参考 PSD 后，再确定该段两端的谱值并绘图。</p>
+        </section>
+
+        <section class="formula-section">
+          <h3>3　频段积分</h3>
+          <p>设第 <var>i</var> 段的低频端与高频端为 <var>f</var><sub>L</sub> 和 <var>f</var><sub>H</sub>，满足 0 &lt; <var>f</var><sub>L</sub> &lt; <var>f</var><sub>H</sub>。取低频端谱值 <var>P</var><sub>L</sub> = <var>P</var>(<var>f</var><sub>L</sub>)，令 <var>r</var> = <var>f</var><sub>H</sub>/<var>f</var><sub>L</sub>。对该段 PSD 积分，得到式（5）所示的均方值。</p>
+          <div class="equation" id="eq-5">
+            <math display="block">
+              <msub><mi>I</mi><mi>i</mi></msub><mo>=</mo>
+              <msubsup><mo>∫</mo><msub><mi>f</mi><mtext>L</mtext></msub><msub><mi>f</mi><mtext>H</mtext></msub></msubsup>
+              <mi>P</mi><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow><mspace width="0.18em"></mspace><mi mathvariant="normal">d</mi><mi>f</mi>
+            </math>
+            <span class="equation-number">(5)</span>
+          </div>
+          <p>将式（3）代入式（5），以 <var>u</var> = <var>f</var>/<var>f</var><sub>L</sub> 替换积分变量。积分区间变为 [1, <var>r</var>]，被积函数化为 <var>P</var><sub>L</sub><var>f</var><sub>L</sub><var>u</var><sup><var>α</var></sup>。对幂函数积分得到式（6）。</p>
+          <div class="equation" id="eq-6">
+            <math display="block">
+              <msub><mi>I</mi><mi>i</mi></msub><mo>=</mo><msub><mi>P</mi><mtext>L</mtext></msub><msub><mi>f</mi><mtext>L</mtext></msub>
+              <mrow>
+                <mo fence="true" stretchy="true">{</mo>
+                <mtable>
+                  <mtr>
+                    <mtd><mfrac>
+                      <mrow><msup><mi>r</mi><mrow><mi>α</mi><mo>+</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>1</mn></mrow>
+                      <mrow><mi>α</mi><mo>+</mo><mn>1</mn></mrow>
+                    </mfrac></mtd>
+                    <mtd><mi>α</mi><mo>≠</mo><mo>−</mo><mn>1</mn></mtd>
+                  </mtr>
+                  <mtr>
+                    <mtd><mi>ln</mi><mo>&#x2061;</mo><mi>r</mi></mtd>
+                    <mtd><mi>α</mi><mo>=</mo><mo>−</mo><mn>1</mn></mtd>
+                  </mtr>
+                </mtable>
+              </mrow>
+            </math>
+            <span class="equation-number">(6)</span>
+          </div>
+          <p>当 <var>α</var> = −1（约 −3.0103 dB/oct）时，被积函数与 1/<var>u</var> 成正比，积分结果含自然对数。恒定 PSD 段的 <var>α</var> = 0，式（6）简化为谱值乘以频带宽度，即 <var>P</var><sub>L</sub>(<var>f</var><sub>H</sub> − <var>f</var><sub>L</sub>)。图中频率以对数刻度显示，积分变量仍是以 Hz 为单位的实际频率 <var>f</var>。</p>
+        </section>
+
+        <section class="formula-section">
+          <h3>4　总均方根加速度</h3>
+          <p>同一曲线的频段可以相接或留有间隔，区间不得重叠。设当前曲线有 <var>N</var> 个频段。将已定义频段的均方值相加，再开平方，得到以 g 表示的均方根加速度（RMS）。</p>
+          <div class="equation" id="eq-7">
+            <math display="block">
+              <msub><mi>a</mi><mtext>RMS,g</mtext></msub><mo>=</mo>
+              <msqrt><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msub><mi>I</mi><mi>i</mi></msub></msqrt>
+            </math>
+            <span class="equation-number">(7)</span>
+          </div>
+          <p>频段间的空档不计入积分。各条曲线分别计算总均方根加速度。换算为 m/s² 时，RMS 按加速度的单位换算。</p>
+          <div class="equation" id="eq-8">
+            <math display="block">
+              <msub><mi>a</mi><mtext>RMS,SI</mtext></msub><mo>=</mo>
+              <msub><mi>g</mi><mn>0</mn></msub><msub><mi>a</mi><mtext>RMS,g</mtext></msub>
+            </math>
+            <span class="equation-number">(8)</span>
+          </div>
+          <p>第 <var>i</var> 段的贡献占比 <var>η</var><sub><var>i</var></sub> 为该段均方值除以全谱均方值。双对数图上曲线下方的几何面积不能直接表示这一比例。</p>
+          <div class="equation" id="eq-9">
+            <math display="block">
+              <msub><mi>η</mi><mi>i</mi></msub><mo>=</mo>
+              <mfrac><msub><mi>I</mi><mi>i</mi></msub>
+                <mrow><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msub><mi>I</mi><mi>j</mi></msub></mrow>
+              </mfrac><mo>×</mo><mn>100</mn><mo>%</mo>
+            </math>
+            <span class="equation-number">(9)</span>
+          </div>
+        </section>
+
+        <section class="formula-section">
+          <h3>5　计算示例</h3>
+          <p>取 20–50 Hz 的 +6 dB/oct 斜率段和 50–800 Hz 的恒定 PSD 段。由后一段确定参考值 <var>P</var>(50) = 0.100000 g²/Hz。按式（3）与式（4）计算，斜率段的指数约为 1.99316，低频端 PSD 约为 0.0161006 g²/Hz。</p>
+          <table class="formula-table formula-example">
+            <caption>表 2　随机振动频段的积分结果</caption>
+            <thead><tr><th scope="col">频段 (Hz)</th><th scope="col">输入条件</th><th scope="col">均方值 (g²)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">20–50</th><td>+6 dB/oct</td><td>1.562894</td></tr>
+              <tr><th scope="row">50–800</th><td>0.100000 g²/Hz</td><td>75.000000</td></tr>
+            </tbody>
+          </table>
+          <p>两段均方值合计约 76.562894 g²。由式（7）开平方，得到 <strong>8.75002 g RMS</strong>，按式（8）换算为 85.8084 m/s² RMS。由式（9）可得，两段分别贡献 2.0413% 和 97.9587%。</p>
+        </section>
+      </article>
+    </details>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-content">
+      <span>© 2026 探索空间 · 个人设计工具集</span>
+      <span class="footer-links">
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">鲁ICP备2026028601号-2</a>
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=31011702892636" target="_blank" rel="noopener noreferrer">沪公网安备31011702892636号</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

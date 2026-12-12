@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef4f1">
+  <title>冲击 · 振动量级换算</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="calculations.js" defer></script>
+  <script src="plot.js" defer></script>
+  <script src="chart-panel.js" defer></script>
+  <script src="curve-editor.js" defer></script>
+  <script src="profile-editor.js" defer></script>
+  <script src="workspace.js" defer></script>
+  <script src="vendor/fflate.js" defer></script>
+  <script src="vendor/sax.js" defer></script>
+  <script src="data-files.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-content">
+      <a class="site-name" href="index.html" aria-label="力学试验工具，返回主页">
+        <span class="site-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span>力学试验工具</span>
+      </a>
+      <nav class="tool-nav" aria-label="切换工具">
+        <a class="home-return" href="index.html">主页</a>
+        <a href="random.html">随机振动</a>
+        <a href="sine.html">正弦振动</a>
+        <a href="shock.html" aria-current="page">冲击</a>
+      </nav>
+      <div class="standard-gravity"><span>标准重力</span> <span>1 g = 9.80665 m/s²</span></div>
+    </div>
+  </header>
+
+  <main class="page-width main-content tool-page">
+    <div class="tool-intro">
+      <div class="intro">
+        <h1 id="tool-title">冲击</h1>
+        <p>按斜率或冲击量级绘制响应谱，反算频段斜率。</p>
+      </div>
+      <div class="data-tools" id="data-tools" role="group" aria-label="管理曲线数据"></div>
+    </div>
+    <section id="converter" data-mode="shock" aria-labelledby="tool-title"></section>
+    <noscript><p class="noscript">请启用浏览器的 JavaScript 后使用换算工具。</p></noscript>
+
+    <details class="formula" id="formula">
+      <summary><h2>计算依据</h2></summary>
+      <article class="formula-content" id="formula-content" aria-label="冲击响应谱计算依据">
+        <section class="formula-section">
+          <h3>1　响应谱量级与符号</h3>
+          <p>冲击响应谱描述加速度响应量级随频率的变化。量级采用 g，且为正值。频率每加倍对应一个倍频程（oct）。斜率决定两频率之间的量级比，结合一个参考量级即可确定整段的量级。</p>
+          <table class="formula-table">
+            <caption>表 1　主要符号与单位</caption>
+            <thead><tr><th scope="col">符号</th><th scope="col">含义</th><th scope="col">单位</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><var>f</var>，<var>f</var><sub>r</sub></th><td>目标频率、参考频率</td><td>Hz</td></tr>
+              <tr><th scope="row"><var>A</var>(<var>f</var>)，<var>A</var><sub>r</sub></th><td>目标量级、参考量级</td><td>g</td></tr>
+              <tr><th scope="row"><var>n</var></th><td>从参考频率到目标频率的有符号倍频程数</td><td>oct</td></tr>
+              <tr><th scope="row"><var>s</var><sub>dB</sub>，<var>s</var><sub>B</sub></th><td>用分贝、贝尔表示的频段斜率</td><td>dB/oct、B/oct</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="formula-section">
+          <h3>2　由斜率计算量级</h3>
+          <p>设 <var>A</var><sub>r</sub> 为 <var>f</var><sub>r</sub> 处的量级。将目标频率与参考频率之比取以 2 为底的对数。目标频率低于参考频率时，<var>n</var> 为负。</p>
+          <div class="equation" id="eq-1">
+            <math display="block">
+              <mi>n</mi><mo>=</mo><msub><mi>log</mi><mn>2</mn></msub><mo>&#x2061;</mo>
+              <mo>(</mo><mfrac><mi>f</mi><msub><mi>f</mi><mtext>r</mtext></msub></mfrac><mo>)</mo>
+            </math>
+            <span class="equation-number">(1)</span>
+          </div>
+          <p>由于冲击量级是加速度幅值，其分贝差按幅值比的常用对数乘以 20 定义。斜率恒定时，分贝差等于斜率与倍频程数的乘积。</p>
+          <div class="equation" id="eq-2">
+            <math display="block">
+              <mn>20</mn><mspace width="0.15em"></mspace><msub><mi>log</mi><mn>10</mn></msub><mo>&#x2061;</mo>
+              <mo>(</mo><mfrac><mrow><mi>A</mi><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow></mrow><msub><mi>A</mi><mtext>r</mtext></msub></mfrac><mo>)</mo>
+              <mo>=</mo><msub><mi>s</mi><mtext>dB</mtext></msub><mi>n</mi>
+            </math>
+            <span class="equation-number">(2)</span>
+          </div>
+          <p>由式（2）解出目标量级，得到 dB/oct 输入的计算式。</p>
+          <div class="equation" id="eq-3">
+            <math display="block">
+              <mi>A</mi><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow><mo>=</mo><msub><mi>A</mi><mtext>r</mtext></msub>
+              <msup><mn>10</mn><mfrac><mrow><msub><mi>s</mi><mtext>dB</mtext></msub><mi>n</mi></mrow><mn>20</mn></mfrac></msup>
+            </math>
+            <span class="equation-number">(3)</span>
+          </div>
+          <p>由 1 B = 10 dB 可知，<var>s</var><sub>dB</sub> = 10<var>s</var><sub>B</sub>。代入式（3），得到 B/oct 输入的等价形式。</p>
+          <div class="equation" id="eq-4">
+            <math display="block">
+              <mi>A</mi><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow><mo>=</mo><msub><mi>A</mi><mtext>r</mtext></msub>
+              <msup><mn>10</mn><mfrac><mrow><msub><mi>s</mi><mtext>B</mtext></msub><mi>n</mi></mrow><mn>2</mn></mfrac></msup>
+            </math>
+            <span class="equation-number">(4)</span>
+          </div>
+        </section>
+
+        <section class="formula-section">
+          <h3>3　斜率反算与频段衔接</h3>
+          <p>设 <var>f</var><sub>L</sub> 和 <var>f</var><sub>H</sub> 为区间的低频端与高频端，满足 0 &lt; <var>f</var><sub>L</sub> &lt; <var>f</var><sub>H</sub>。选择「双端 g」时，可由两端给定的量级 <var>A</var><sub>L</sub> 和 <var>A</var><sub>H</sub> 反算斜率。</p>
+          <div class="equation" id="eq-5">
+            <math display="block">
+              <msub><mi>s</mi><mtext>dB</mtext></msub><mo>=</mo>
+              <mfrac>
+                <mrow><mn>20</mn><mspace width="0.15em"></mspace><msub><mi>log</mi><mn>10</mn></msub><mo>&#x2061;</mo><mo>(</mo>
+                  <msub><mi>A</mi><mtext>H</mtext></msub><mo>/</mo><msub><mi>A</mi><mtext>L</mtext></msub><mo>)</mo></mrow>
+                <mrow><msub><mi>log</mi><mn>2</mn></msub><mo>&#x2061;</mo><mo>(</mo>
+                  <msub><mi>f</mi><mtext>H</mtext></msub><mo>/</mo><msub><mi>f</mi><mtext>L</mtext></msub><mo>)</mo></mrow>
+              </mfrac>
+            </math>
+            <span class="equation-number">(5)</span>
+          </div>
+          <p>输出 B/oct 时，将式（5）的结果除以 10。选择单一 g 值时，段内量级恒定，斜率为零。选择斜率输入时，即使斜率为零，也需要参考量级。工具沿同一曲线中频率恰好相接的端点逐段传递量级，优先从低频侧推算，仅有高频侧参考时则反向推算。频率间隔会中断传递。</p>
+          <p>同一曲线内的频段可以相接或留有间隔，区间不得重叠。参考量级确定后，每段量级随频率单调变化或保持恒定，页面取当前曲线各段端点中的最大值。</p>
+        </section>
+
+        <section class="formula-section">
+          <h3>4　计算示例</h3>
+          <p>第一段取 100–800 Hz，斜率为 +8 dB/oct（+0.8 B/oct）。第二段取 800–3000 Hz，量级为 900 g。第一段以第二段的 800 Hz 端点为参考。由式（1）得到从 800 Hz 到 100 Hz 的倍频程数 <var>n</var> = −3，代入式（3）后，100 Hz 处的量级为参考量级的 10<sup>−1.2</sup> 倍。</p>
+          <div class="equation" id="eq-6">
+            <math display="block">
+              <mi>A</mi><mrow><mo>(</mo><mn>100</mn><mo>)</mo></mrow>
+              <mo>≈</mo><mn>56.7862</mn><mspace width="0.2em"></mspace><mtext>g</mtext>
+            </math>
+            <span class="equation-number">(6)</span>
+          </div>
+        </section>
+      </article>
+    </details>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-content">
+      <span>© 2026 探索空间 · 个人设计工具集</span>
+      <span class="footer-links">
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">鲁ICP备2026028601号-2</a>
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=31011702892636" target="_blank" rel="noopener noreferrer">沪公网安备31011702892636号</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

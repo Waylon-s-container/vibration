@@ -1,0 +1,4 @@
+.workbuddy/
+*.docx
+node_modules/
+*.log

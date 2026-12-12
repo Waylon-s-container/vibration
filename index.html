@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef4f1">
+  <title>振动量级换算</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="home.css">
+  <script src="home.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-content">
+      <div class="site-name">
+        <span class="site-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span>力学试验工具</span>
+      </div>
+      <div class="standard-gravity"><span>标准重力</span> <span>1 g = 9.80665 m/s²</span></div>
+    </div>
+  </header>
+
+  <main class="page-width main-content home-page">
+    <div class="intro">
+      <h1>振动量级换算</h1>
+      <p>选择试验类型，按频段录入并对比曲线。</p>
+    </div>
+
+    <nav class="tool-directory" aria-label="振动试验工具">
+      <a class="tool-link" href="random.html" aria-labelledby="random-name" aria-describedby="random-description">
+        <div class="tool-preview" aria-hidden="true"><canvas data-wave="random"></canvas></div>
+        <div class="tool-link-content">
+          <h2 id="random-name">随机振动</h2>
+          <span class="tool-link-arrow" aria-hidden="true">→</span>
+          <p id="random-description">对比多条 PSD 曲线，分别计算 RMS。</p>
+          <span class="tool-units">g²/Hz · (m/s²)²/Hz · dB/oct</span>
+        </div>
+      </a>
+      <a class="tool-link" href="sine.html" aria-labelledby="sine-name" aria-describedby="sine-description">
+        <div class="tool-preview" aria-hidden="true"><canvas data-wave="sine"></canvas></div>
+        <div class="tool-link-content">
+          <h2 id="sine-name">正弦振动</h2>
+          <span class="tool-link-arrow" aria-hidden="true">→</span>
+          <p id="sine-description">分段换算位移峰值与加速度峰值。</p>
+          <span class="tool-units">mm ⇄ g</span>
+        </div>
+      </a>
+      <a class="tool-link" href="shock.html" aria-labelledby="shock-name" aria-describedby="shock-description">
+        <div class="tool-preview" aria-hidden="true"><canvas data-wave="shock"></canvas></div>
+        <div class="tool-link-content">
+          <h2 id="shock-name">冲击响应谱 <span lang="en">SRS</span></h2>
+          <span class="tool-link-arrow" aria-hidden="true">→</span>
+          <p id="shock-description">按斜率推算量级，或由端点反算斜率。</p>
+          <span class="tool-units">dB/oct 或 B/oct ⇄ g</span>
+        </div>
+      </a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-content">
+      <span>© 2026 探索空间 · 个人设计工具集</span>
+      <span class="footer-links">
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">鲁ICP备2026028601号-2</a>
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=31011702892636" target="_blank" rel="noopener noreferrer">沪公网安备31011702892636号</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>
