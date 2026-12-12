@@ -242,7 +242,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visib
   color: var(--ink);
   font: 16px var(--mono);
   appearance: textfield;
-  text-align: right;
+  text-align: center;
 }
 .number-control input::-webkit-inner-spin-button, .number-control input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .unit-suffix {
